@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+bundle="$(cd -- "$(dirname -- "$0")/usr/lib/narrar" && pwd)"
+base="${XDG_DATA_HOME:-}"
+if [[ "$base" != /* ]]; then
+    base="${HOME:?Defina HOME para guardar os dados do Narrar}/.local/share"
+fi
+data="$base/narrar-appimage"
+
+# O Narrar v0.4.0 procura recursos ao lado do executável e grava nessa mesma pasta.
+umask 077
+mkdir -p "$data"/{entrada,texto,saida,vozes,config}
+exec 9>"$data/.bundle.lock"
+flock -x 9
+if ! cmp -s "$bundle/.bundle-id" "$data/.bundle-id" ||
+   [[ ! -x "$data/narrar" || ! -x "$data/narrar-ui" ]]; then
+    scratch="$(mktemp -d "$data/.bundle.XXXXXX")"
+    trap 'rm -rf -- "$scratch"' EXIT
+
+    for file in "$bundle"/vozes/*; do
+        name="${file##*/}"
+        if [[ ! -e "$data/vozes/$name" ]]; then
+            cp -- "$file" "$scratch/$name"
+            mv -T -- "$scratch/$name" "$data/vozes/$name"
+        fi
+    done
+    if [[ ! -e "$data/config/pronuncia.json" ]]; then
+        cp -- "$bundle/config/pronuncia.json" "$scratch/pronuncia.json"
+        mv -T -- "$scratch/pronuncia.json" "$data/config/pronuncia.json"
+    fi
+    for name in narrar narrar-ui VERSION .bundle-id; do
+        cp -- "$bundle/$name" "$scratch/$name"
+        mv -fT -- "$scratch/$name" "$data/$name"
+    done
+    rmdir -- "$scratch"
+    trap - EXIT
+fi
+flock -u 9
+exec 9>&-
+if [[ "${1:-}" == --cli ]]; then
+    shift
+    exec "$data/narrar" "$@"
+fi
+exec "$data/narrar-ui" "$@"
