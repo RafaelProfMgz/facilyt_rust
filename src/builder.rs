@@ -67,6 +67,8 @@ impl eframe::App for Builder {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
+        ui.painter()
+            .rect_filled(ui.max_rect(), 0.0, Color32::from_rgb(246, 245, 251));
         egui::Frame::new()
             .inner_margin(egui::Margin::same(25))
             .show(ui, |ui| {
@@ -98,7 +100,14 @@ impl eframe::App for Builder {
                     .all(|value| !value.trim().is_empty());
                 ui.horizontal(|ui| {
                     if ui
-                        .add_enabled(!busy && filled, egui::Button::new("Gerar instalador"))
+                        .add_enabled(
+                            !busy && filled,
+                            egui::Button::new(
+                                RichText::new("Gerar instalador").color(Color32::WHITE),
+                            )
+                            .fill(Color32::from_rgb(100, 79, 204))
+                            .min_size(egui::vec2(146.0, 32.0)),
+                        )
                         .clicked()
                     {
                         self.submit(ui.ctx().clone());
